@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Clock</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body onload="initClock()">
+
+    <div class="menu-toggle" onclick="ToggleMenu()">⚙️</div>
+    <div class="settings-panel">
+        <h3>SYSTEM SETTINGS</h3>
+        <hr>
+        <label>Theme Color</label>
+        <div class="color-grid">
+            <div class="color-dot" style="background:#2e94e3" onclick="applyThemeColor('#2e94e3')"></div>
+            <div class="color-dot" style="background:#e32e2e" onclick="applyThemeColor('#e32e2e')"></div>
+            <div class="color-dot" style="background:#2ee351" onclick="applyThemeColor('#2ee351')"></div>
+            <div class="color-dot" style="background:#ff00ff" onclick="applyThemeColor('#ff00ff')"></div>
+            <div class="color-dot" style="background:#00ffff" onclick="applyThemeColor('#00ffff')"></div>
+
+            <div class="color-dot" style="background: linear-gradient(135deg, #000, #ffff00)" onclick="applyThemeColor('linear-gradient(135deg, #000, #ffff00)')"></div>
+            <div class="color-dot" style="background: linear-gradient(135deg, #fff, #ffff00)" onclick="applyThemeColor('linear-gradient(135deg, #fff, #ffff00)')"></div>
+            <div class="color-dot" style="background: linear-gradient(135deg, #000, #a32ee3)" onclick="applyThemeColor('linear-gradient(135deg, #000, #a32ee3)')"></div>
+            <div class="color-dot" style="background: linear-gradient(135deg, #fff, #a32ee3)" onclick="applyThemeColor('linear-gradient(135deg, #fff, #a32ee3)')"></div>
+        </div>
+
+        <label>Particle Speed</label>
+        <input type="range" id="speed-range" min="0.1" max="5" step="0.1" value="1" oninput="updateSpeed(this.value)">
+
+        <label>Time Format</label>
+        <select id="time-format" onchange="toggleFormat(this.value)">
+            <option value="12">12 Hour (AM/PM)</option>
+            <option value="24">24 Hour</option>
+        </select>
+
+    </div>
+
+    <div class="scanline"></div>
+    <div class="custom-cursor" id="cursor"></div>
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="datetime intro-flicker">
+        <div class="date">
+            <span id="dayname">Day</span>
+            <span id="month">Month</span>
+            <span id="daynum">00</span>
+            <span id="year">Year</span>
+        </div>
+        <div class="time">
+            <span id="hour">00</span>
+            <b class="colon">:</b>
+            <span id="minutes">00</span>
+            <b class="colon">:</b>
+            <span id="seconds">00</span>
+            <span id="period">AM</span>
+        </div>
+    </div>
+
+    <script>
+        // GLOBAL VARIABLES
+        let is24Hour = false;
+        let globalSpeedMultiplier = 1;
+        let particlesArray = [];
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        const cursor = document.getElementById('cursor');
+
+        function updateClock() {
+            let now = new Date();
+            let realHour = now.getHours();
+            // Auto Drak Mode
+            if (realHour >= 18 || realHour < 6) {
+                document.body.classList.add("drak-mode");
+            } else{
+                document.body.classList.remove("drak-mode");
+            }
+
+            let dname = now.getDay(),
+                mo = now.getMonth(),
+                dnum = now.getDate(),
+                yr = now.getFullYear(),
+                hou = now.getHours(),
+                min = now.getMinutes(),
+                sec = now.getSeconds(),
+                pe = "AM"
+
+          if (!is24Hour) {
+            if (hou == 0) hou = 12;
+            if (hou > 12) { hou -= 12; pe = "PM"; }
+            document.getElementById("period").style.display = "inline-block";
+          }else {
+            document.getElementById("period").style.display = "none";
+          }
+
+           const pad = (n) => n.toString().padStart(2, '0');
+
+           let months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+           let week = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+           document.getElementById("dayname").textContent = week[now.getDay()] + ",";
+           document.getElementById("month").textContent = months[now.getMonth()];
+           document.getElementById("daynum").textContent = pad(now.getDate());
+           document.getElementById("year").textContent = now.getFullYear();
+           document.getElementById("hour").textContent = pad(hou);
+           document.getElementById("minutes").textContent = pad(min);
+           document.getElementById("seconds").textContent = pad(sec);
+           document.getElementById("period").textContent = pe;
+        }
+
+        function ToggleMenu() {
+            document.querySelector('.settings-panel').classList.toggle('active');
+        }
+
+        function updateSpeed(val) {
+            globalSpeedMultiplier = parseFloat(val);
+        }
+
+        function toggleFormat(val) {
+            is24Hour = (val === "24");
+            updateClock();
+        }
+
+        function getRandomColor() {
+            const letters = '0123456789ABCDEF';
+            let color = '#';
+            for (let i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+
+        function applyThemeColor(color) {
+            document.documentElement.style.setProperty('--accent-color', color);
+            const datetime = document.querySelector('.datetime');
+            if (datetime) {
+                if (color.includes('gradient')) {
+                    datetime.style.borderLeftImage = color;
+                    datetime.style.borderLeftImageSlice = "1";
+                } else {
+                    datetime.style.borderLeftColor = color;
+                    datetime.style.borderLeftImage = "none";
+                }
+
+                datetime.style.boxShadow = `0 10px 50px ${color.includes('gradient') ? '#ffff0066' : color + '66'}`;
+            }
+            
+            document.body.style.borderColor = color;
+            document.body.style.boxShadow = `inset 0 0 50px ${color}66, 0 0 20px ${color}66`;
+            
+            localStorage.setItem('selectedColor', color);
+        }
+
+        function changeThemeColor() {
+            const newColor = getRandomColor();
+            applyThemeColor(newColor);
+        }
+
+        // Particle
+        class Particle {
+            constructor() { this.init(); }
+            init() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 2;
+                this.speedX = 0;
+                this.speedY = Math.random() * 2 + 0.5;
+            }
+            
+            update() {
+                this.x += this.speedX * globalSpeedMultiplier;
+                this.y += this.speedY * globalSpeedMultiplier;
+                if (this.y > canvas.height) {
+                    this.y = -20;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+
+            draw() {
+                let accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
+                if (accentColor.includes('gradient')) {
+                    ctx.fillStyle = accentColor.includes('ffff00') ? '#ffff00' : '#a32ee3';
+                } else {
+                    ctx.fillStyle = accentColor || "#2e94e3";
+                }
+            
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Reset shadow biar gak berat bebannya
+                ctx.shadowBlur = 0;
+            }
+        } 
+
+        function initParticles() {
+            particlesArray = [];
+            for (let i = 0; i < 80; i++) particlesArray.push(new Particle());
+        }
+
+        function connect() {
+            let accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
+            let drawColor = accentColor.includes('gradient') ? (accentColor.includes('ffff00') ? '#ffff00' : '#a32ee3') : accentColor;
+
+            for (let a = 0; a < particlesArray.length; a++) {
+                for (let b = a; b < particlesArray.length; b++) {
+                    let dx = particlesArray[a].x - particlesArray[b].x;
+                    let dy = particlesArray[a].y - particlesArray[b].y;
+                    let distance = (dx * dx) + (dy * dy);
+
+                    if (distance < 15000) {
+                        ctx.strokeStyle = drawColor;
+                        ctx.globalAlpha = 1 - (distance / 15000);
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(particlesArray[a].x, particlesArray[a].y);
+                        ctx.lineTo(particlesArray[b].x, particlesArray[b].y);
+                        ctx.stroke();
+                    }    
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particlesArray.forEach(p => { p .update(); p.draw(); });
+            connect();
+            requestAnimationFrame(animate);
+        }
+
+        function initClock() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            updateClock();
+            initParticles();
+            animate();
+            startIntro();
+
+            const savedColor = localStorage.getItem('selectedColor');
+            if (savedColor) applyThemeColor(savedColor);
+
+            window.setInterval(updateClock, 1000);
+        }
+
+        function startIntro() {
+            const clock = document.querySelector('.datetime');
+            if (clock) {
+                clock.classList.add('intro-flicker');
+            }
+        }
+
+        function handlePointerMove(e) {
+            let x, y;
+            if (e.type.includes('touch')) {
+                x = e.touches[0].clientX;
+                y = e.touches[0].clientY;
+            } else {
+                x = e.clientX;
+                y = e.clientY;
+            }
+
+            cursor.style.opacity = "1";
+            cursor.style.left = x + 'px';
+            cursor.style.top = y + 'px';
+        }
+
+        const pressEffect = () => { cursor.style.width = '12px'; cursor.style.height = '12px'; };
+        const releaseEffect = () => { cursor.style.width = '20px'; cursor.style.height = '20px'; };
+
+        // Event Listeners Gerak
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('touchstart', handlePointerMove);
+        window.addEventListener('touchmove', handlePointerMove);
+        window.addEventListener('mouseout', () => cursor.style.opacity = "0");
+
+        // Event Listeners Tekan
+        window.addEventListener('mousedown', pressEffect);
+        window.addEventListener('touchstart', pressEffect);
+        window.addEventListener('mouseup', releaseEffect);
+        window.addEventListener('touchend', () => {
+            releaseEffect();
+            cursor.style.opacity = "0";
+        });
+
+        // Event Listeners
+        window.setInterval(changeThemeColor, 10000);
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        });
+    </script>
+</body>
+</html>
